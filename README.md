@@ -9,16 +9,16 @@ integrity checks covered for each request, so you can see it before you ship an 
 
 I reproduced vLLM issue [#61229](https://github.com/vllm-project/vllm/issues/61229) on an H100. The decode server
 reads KV blocks the prefill server already freed and reused, and I forced the timing with a delay. Asked to repeat
-the secret word PLUM, one run answered "M. Repeat the secret word..." with a 200. All 8 unfixed runs came back
-wrong, and sdcguard flagged the stale read in every one. With the proposed fix
+the secret word PLUM, one run answered "M. Repeat the secret word..." with a 200. All 8 delayed runs on unfixed code
+came back wrong, and sdcguard flagged the stale read in every one. With the proposed fix
 ([#62065](https://github.com/vllm-project/vllm/pull/62065)) backported, all 5 replays were right.
 [Saved results](results/61229_saved).
 
 Then I tested the KV checksum proposed in vLLM pull request
 [#62211](https://github.com/vllm-project/vllm/pull/62211). In a test where requests share most of their prompt, the checksum passed on all 153 requests, but only 9 had
 their whole prompt compared. The rest reused cache that was checked once, when it first arrived. That's by design,
-and SGLang does the same. But it means a pass doesn't tell you how much of the prompt was checked. I
-got the same result on two builds of the PR and posted the numbers there.
+but it means a pass doesn't tell you how much of the prompt was checked. I got the same result on two builds of the
+PR and posted the coverage counts on the PR.
 
 ## Try it
 
@@ -70,10 +70,10 @@ self-service setup, then SGLang and a CI gate.
 
 ## Earlier work
 
-sdcguard started as a GPU math checker. On a rented H200 split with NVIDIA MPS, it caught wrong results from a
-known cuBLAS bug while NVIDIA DCGM and gpu-burn passed, because their tests never ran the broken code path
-([head-to-head](results/h2h/h200_20261020_060928.md)). That version is on PyPI as
-`pip install sdcguard` (0.4.0).
+sdcguard started as a GPU math checker. On an H200 split with NVIDIA MPS, its checksums flagged wrong matrix
+products that CPU checks confirmed, and probes returned wrong results matching a known cuBLASLt bug, while NVIDIA
+DCGM and gpu-burn passed on their own workloads ([head-to-head](results/h2h/h200_20261020_060928.md)). That version
+is on PyPI as `pip install sdcguard` (0.4.0).
 
 ---
 
